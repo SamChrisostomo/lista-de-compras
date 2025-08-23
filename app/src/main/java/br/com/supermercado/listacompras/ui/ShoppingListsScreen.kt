@@ -1,24 +1,39 @@
 package br.com.supermercado.listacompras.ui
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.supermercado.listacompras.data.entity.ShoppingList
+import br.com.supermercado.listacompras.ui.components.AppMainScaffold
+import br.com.supermercado.listacompras.ui.components.AppMainSwipeDismissBox
+import br.com.supermercado.listacompras.ui.components.AppTopBar
+import br.com.supermercado.listacompras.ui.components.ConfirmationDialog
 import br.com.supermercado.listacompras.ui.viewmodel.ShoppingListsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -31,14 +46,10 @@ fun ShoppingListsScreen(
     var showDialog by remember { mutableStateOf(false) }
     var listToEdit by remember { mutableStateOf<ShoppingList?>(null) }
 
-    Scaffold(
+    AppMainScaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Minhas Listas de Compras") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+            AppTopBar(
+                title = "Minhas Listas de Compras",
             )
         },
         floatingActionButton = {
@@ -90,56 +101,37 @@ private fun ShoppingListItem(
     onEditClick: () -> Unit,
     onDelete: () -> Unit
 ) {
-    // 1. A função para lembrar o estado mudou
-    val dismissState = rememberSwipeToDismissBoxState(
-        // 2. A lógica de confirmação para deletar
-        confirmValueChange = {
-            // 3. O valor do Enum também mudou
-            if (it == SwipeToDismissBoxValue.EndToStart) { // EndToStart = Arrastar da direita para a esquerda
-                onDelete()
-                true // Confirma a ação para a animação prosseguir
-            } else {
-                false
-            }
-        },
-        // Limiar de distância para o swipe ser ativado (opcional, mas melhora a experiência)
-        positionalThreshold = { it * .25f }
-    )
-
-    // O componente SwipeToDismissBox continua o mesmo
-    SwipeToDismissBox(
-        state = dismissState,
-        // Habilita o swipe apenas em uma direção (direita para a esquerda)
-        enableDismissFromStartToEnd = false,
-        backgroundContent = {
-            val color = when (dismissState.targetValue) {
-                SwipeToDismissBoxValue.EndToStart -> Color.Red.copy(alpha = 0.8f)
-                else -> Color.Transparent
-            }
-            val scale by animateFloatAsState(if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) 1f else 0.75f, label = "")
-            Box(
-                Modifier.fillMaxSize().background(color).padding(horizontal = 20.dp),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                Icon(Icons.Default.Delete, contentDescription = "Deletar", modifier = Modifier.scale(scale), tint = Color.White)
-            }
-        }
+    val showConfirmationDialog = remember { mutableStateOf(false) }
+    HorizontalDivider()
+    AppMainSwipeDismissBox(
+        onDelete = { showConfirmationDialog.value = true },
+        onEdit = onEditClick
     ) {
-        // O Card com o conteúdo não muda nada
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            onClick = onItemClick
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(text = list.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        ListItem(
+            modifier = Modifier.clickable(enabled = true, onClick = onItemClick),
+            headlineContent = {
+                Text(
+                    text = list.name,
+                    style = MaterialTheme.typography.headlineSmall
+                )
+            },
+            trailingContent = {
                 IconButton(onClick = onEditClick) {
-                    Icon(Icons.Default.Edit, contentDescription = "Editar Lista")
+                    Icon(
+                        imageVector = Icons.Filled.Edit,
+                        contentDescription = "Editar Lista ${list.name}"
+                    )
                 }
             }
-        }
+        )
+    }
+
+    if (showConfirmationDialog.value) {
+        ConfirmationDialog(
+            onDismiss = { showConfirmationDialog.value = false },
+            onConfirm = onDelete,
+            message = "Tem certeza que deseja deletar ${list.name}?"
+        )
     }
 }
 

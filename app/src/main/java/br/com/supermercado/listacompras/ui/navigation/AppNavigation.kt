@@ -48,7 +48,8 @@ fun AppNavigation() {
                 listId = listId,
                 onNavigateBack = {
                     navController.popBackStack()
-                }
+                },
+                canNavigateBack = navController.previousBackStackEntry != null,
             )
         }
     }

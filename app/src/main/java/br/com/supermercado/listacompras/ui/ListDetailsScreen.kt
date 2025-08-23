@@ -2,34 +2,69 @@ package br.com.supermercado.listacompras.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.supermercado.listacompras.data.entity.ShoppingItem
+import br.com.supermercado.listacompras.ui.components.AppBottomBar
+import br.com.supermercado.listacompras.ui.components.AppMainScaffold
+import br.com.supermercado.listacompras.ui.components.AppMainSwipeDismissBox
+import br.com.supermercado.listacompras.ui.components.AppTopBar
+import br.com.supermercado.listacompras.ui.components.ConfirmationDialog
 import br.com.supermercado.listacompras.ui.viewmodel.ListDetailsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListDetailsScreen(
     listId: Int, // Recebe o ID da lista
+    canNavigateBack: Boolean,
     onNavigateBack: () -> Unit,
     viewModel: ListDetailsViewModel = hiltViewModel()
 ) {
@@ -40,25 +75,12 @@ fun ListDetailsScreen(
     var showDialog by remember { mutableStateOf(false) }
     var itemToEdit by remember { mutableStateOf<ShoppingItem?>(null) }
 
-    Scaffold(
+    AppMainScaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(text = listName)
-                        Text(text = "Total: $totalPrice", style = MaterialTheme.typography.titleSmall)
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Default.ArrowBack, contentDescription = "Voltar")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+            AppTopBar(
+                title = listName,
+                canNavigateBack = canNavigateBack,
+                onNavigateBack = onNavigateBack
             )
         },
         floatingActionButton = {
@@ -68,10 +90,18 @@ fun ListDetailsScreen(
             }) {
                 Icon(Icons.Default.Add, contentDescription = "Adicionar item")
             }
+        },
+        bottomBar = {
+            AppBottomBar(
+                totalPrice = totalPrice
+            )
         }
     ) { paddingValues ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(paddingValues).padding(horizontal = 8.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(horizontal = 8.dp)
         ) {
             items(items = items, key = { it.id }) { item ->
                 ShoppingItemRow(
@@ -107,55 +137,43 @@ private fun ShoppingItemRow(
     onEditClick: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val dismissState = rememberSwipeToDismissBoxState(
-        confirmValueChange = {
-            if (it == SwipeToDismissBoxValue.EndToStart) {
-                onDelete()
-                true
-            } else false
-        },
-        positionalThreshold = { it * .25f }
-    )
-
-    SwipeToDismissBox(
-        state = dismissState,
-        enableDismissFromStartToEnd = false,
-        backgroundContent = {
-            val color = when (dismissState.targetValue) {
-                SwipeToDismissBoxValue.EndToStart -> Color.Red.copy(alpha = 0.8f)
-                else -> Color.Transparent
-            }
-            val scale by animateFloatAsState(if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) 1f else 0.75f, label = "")
-            Box(
-                Modifier.fillMaxSize().background(color).padding(horizontal = 20.dp),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                Icon(Icons.Default.Delete, contentDescription = "Deletar", modifier = Modifier.scale(scale), tint = Color.White)
-            }
-        }
+    var showConfirmationDialog by remember { mutableStateOf(false) }
+    HorizontalDivider()
+    AppMainSwipeDismissBox(
+        onDelete = { showConfirmationDialog = true },
+        onEdit = onEditClick
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            onClick = onEditClick
-        ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        ListItem(
+            modifier = Modifier
+                .clickable(enabled = true, onClick = { onEditClick() }),
+            headlineContent = {
+                Text(
+                    text = item.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    textDecoration = when (item.isChecked) {
+                        true -> TextDecoration.LineThrough
+                        false -> TextDecoration.None
+                    }
+                )
+            },
+            supportingContent = {
+                Text(
+                    text = "Qtd: ${item.quantity} | Preço: R$ ${"%.2f".format(item.price)}",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            trailingContent = {
                 Checkbox(checked = item.isChecked, onCheckedChange = { onCheckedChange() })
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.name,
-                        textDecoration = if (item.isChecked) TextDecoration.LineThrough else null
-                    )
-                    Text(
-                        text = "Qtd: ${item.quantity} | Preço: R$ ${"%.2f".format(item.price)}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
             }
-        }
+        )
+    }
+
+    if (showConfirmationDialog) {
+        ConfirmationDialog(
+            onDismiss = { showConfirmationDialog = false },
+            onConfirm = onDelete,
+            message = "Tem certeza que deseja deletar ${item.name}?"
+        )
     }
 }
 
@@ -175,7 +193,10 @@ private fun AddEditItemDialog(
         title = { Text(if (isEditing) "Editar Item" else "Novo Item") },
         text = {
             Column {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nome do item") })
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Nome do item") })
                 Spacer(modifier = Modifier.height(8.dp))
                 Row {
                     OutlinedTextField(
@@ -197,7 +218,14 @@ private fun AddEditItemDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(itemToEdit?.id ?: 0, name, quantity, price) }) { Text("Salvar") }
+            Button(onClick = {
+                onConfirm(
+                    itemToEdit?.id ?: 0,
+                    name,
+                    quantity,
+                    price
+                )
+            }) { Text("Salvar") }
         },
         dismissButton = {
             Button(onClick = onDismiss) { Text("Cancelar") }
